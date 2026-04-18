@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>SummarAI</title>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #F7F5F0;
+      --surface:   #FFFFFF;
+      --ink:       #1C1C1C;
+      --mid:       #6B6B6B;
+      --faint:     #D4D0C8;
+      --accent:    #2B6CB0;
+      --accent-lt: #EBF4FF;
+      --green:     #276749;
+      --green-lt:  #F0FFF4;
+      --red:       #C53030;
+      --radius:    10px;
+      --trans:     0.22s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 300;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Header ─────────────────────────────── */
+    header {
+      padding: 1.6rem 2.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      border-bottom: 1px solid var(--faint);
+      animation: fadeDown 0.5s ease both;
+    }
+    .logo {
+      font-family: 'Lora', serif;
+      font-size: 1.35rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .logo span { color: var(--accent); }
+    .tagline {
+      font-size: 0.75rem;
+      color: var(--faint);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .status {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.72rem;
+      color: var(--mid);
+      font-family: 'DM Mono', monospace;
+    }
+    .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      animation: pulse 2.5s ease-in-out infinite;
+      box-shadow: 0 0 0 0 rgba(39,103,73,0.4);
+    }
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(39,103,73,0.4); }
+      50%      { box-shadow: 0 0 0 4px rgba(39,103,73,0); }
+    }
+
+    /* ── Main ───────────────────────────────── */
+    main {
+      flex: 1;
+      max-width: 780px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 2.5rem 1.5rem 5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+      animation: fadeUp 0.45s 0.1s ease both;
+    }
+
+    /* ── Panel ──────────────────────────────── */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--faint);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: border-color var(--trans), box-shadow var(--trans);
+    }
+    .panel:focus-within {
+      border-color: #a0bcd8;
+      box-shadow: 0 0 0 3px rgba(43,108,176,0.08);
+    }
+    .panel-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.6rem 1rem;
+      background: var(--bg);
+      border-bottom: 1px solid var(--faint);
+    }
+    .panel-label {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--mid);
+      font-weight: 500;
+    }
+    .meta-row {
+      display: flex;
+      gap: 0.85rem;
+      font-size: 0.7rem;
+      font-family: 'DM Mono', monospace;
+      color: var(--faint);
+      transition: color var(--trans);
+    }
+    .meta-row span { transition: color var(--trans); }
+    .meta-row span.lit { color: var(--accent); }
+
+    /* ── Textarea ───────────────────────────── */
+    textarea {
+      width: 100%;
+      min-height: 190px;
+      border: none;
+      outline: none;
+      resize: vertical;
+      padding: 1rem;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.93rem;
+      font-weight: 300;
+      line-height: 1.78;
+      color: var(--ink);
+      background: var(--surface);
+      caret-color: var(--accent);
+    }
+    textarea::placeholder { color: #c8c4bb; font-style: italic; }
+
+    /* ── Toolbar ────────────────────────────── */
+    .toolbar {
+      padding: 0.6rem 1rem;
+      border-top: 1px solid var(--faint);
+      background: var(--bg);
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    /* Progress */
+    .prog-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin-right: auto;
+    }
+    .prog-track {
+      width: 72px; height: 2px;
+      background: var(--faint);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .prog-fill {
+      height: 100%;
+      border-radius: 99px;
+      background: var(--accent);
+      width: 0%;
+      transition: width 0.25s ease, background 0.25s;
+    }
+    .prog-fill.warn { background: #b7791f; }
+    .prog-fill.over { background: var(--red); }
+    .prog-lbl { font-size: 0.68rem; color: var(--mid); font-family: 'DM Mono', monospace; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex; align-items: center; gap: 0.38rem;
+      padding: 0.42rem 0.85rem;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.8rem;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all var(--trans);
+    }
+    .btn:active { transform: scale(0.96); }
+
+    .btn-primary {
+      background: var(--ink); color: #fff;
+      border-color: var(--ink);
+      font-weight: 500;
+      padding: 0.46rem 1.1rem;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .btn-ghost {
+      background: transparent; color: var(--mid);
+      border-color: var(--faint);
+    }
+    .btn-ghost:hover { background: #eeeae3; color: var(--ink); }
+    .btn-ghost.ok { color: var(--green); border-color: #9ae6b4; background: var(--green-lt); }
+
+    .kbd { font-size: 0.68rem; color: var(--faint); font-family: 'DM Mono', monospace; margin-left: 2px; }
+    kbd {
+      display: inline-block; padding: 0.08rem 0.3rem;
+      border: 1px solid var(--faint); border-radius: 3px;
+      font-size: 0.65rem; color: var(--mid); background: var(--bg);
+    }
+
+    /* ── Output body ────────────────────────── */
+    .out-body {
+      padding: 1rem;
+      min-height: 120px;
+      position: relative;
+    }
+
+    /* Placeholder */
+    .placeholder {
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      min-height: 120px; gap: 0.5rem;
+      color: #ccc7bc;
+    }
+    .placeholder svg { opacity: 0.5; }
+    .placeholder p { font-family: 'Lora', serif; font-style: italic; font-size: 0.88rem; }
+
+    /* Skeleton */
+    .skeleton-wrap { display: none; flex-direction: column; gap: 0.5rem; }
+    .skeleton-wrap.on { display: flex; }
+    .skel {
+      height: 13px; border-radius: 4px;
+      background: linear-gradient(90deg, #e8e4dc 25%, #f0ece4 50%, #e8e4dc 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.3s infinite;
+    }
+    .skel:nth-child(1){width:94%} .skel:nth-child(2){width:82%} .skel:nth-child(3){width:68%}
+    @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+    /* Summary text */
+    #summaryText {
+      display: none;
+      font-family: 'Lora', serif;
+      font-size: 1rem;
+      line-height: 1.88;
+      color: var(--ink);
+      animation: fadeUp 0.35s ease both;
+    }
+    #summaryText.err { color: var(--red); font-family: 'DM Sans', sans-serif; font-size: 0.9rem; font-style: italic; }
+
+    /* ── Stats strip ────────────────────────── */
+    .stats-strip {
+      display: none;
+      align-items: center;
+      gap: 1.2rem;
+      padding: 0.55rem 1rem;
+      border-top: 1px solid var(--faint);
+      background: var(--bg);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--mid);
+      flex-wrap: wrap;
+    }
+    .stats-strip.on { display: flex; }
+    .stats-strip strong { color: var(--ink); }
+    .badge {
+      margin-left: auto;
+      background: var(--accent-lt);
+      color: var(--accent);
+      border: 1px solid rgba(43,108,176,0.18);
+      border-radius: 99px;
+      padding: 0.18rem 0.65rem;
+      font-size: 0.68rem;
+      font-weight: 500;
+    }
+
+    /* ── Toast ──────────────────────────────── */
+    #toast {
+      position: fixed; bottom: 1.5rem; left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      background: var(--ink); color: #fff;
+      padding: 0.5rem 1rem;
+      border-radius: 99px;
+      font-size: 0.78rem;
+      opacity: 0; pointer-events: none;
+      transition: all 0.28s cubic-bezier(0.34,1.56,0.64,1);
+      white-space: nowrap; z-index: 99;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ── Footer ─────────────────────────────── */
+    footer {
+      text-align: center;
+      padding: 1rem;
+      font-size: 0.68rem;
+      color: var(--faint);
+      border-top: 1px solid var(--faint);
+      font-family: 'DM Mono', monospace;
+      letter-spacing: 0.04em;
+    }
+
+    /* ── Animations ─────────────────────────── */
+    @keyframes fadeUp   { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes fadeDown { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
+
+    @media(max-width:540px) {
+      header { padding: 1.2rem 1rem; }
+      main   { padding: 1.5rem 1rem 3.5rem; }
+      .kbd   { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Summar<span>AI</span></div>
+  <span class="tagline">PEGASUS · SAMSum</span>
+  <div class="status">
+    <div class="dot"></div>
+    model ready
+  </div>
+</header>
+
+<main>
+
+  <!-- ── Input ── -->
+  <div class="panel">
+    <div class="panel-bar">
+      <span class="panel-label">Input</span>
+      <div class="meta-row">
+        <span id="mWords">0 words</span>
+        <span id="mSents">0 sentences</span>
+        <span id="mChars">0 / 5000</span>
+      </div>
+    </div>
+
+    <textarea
+      id="inputText"
+      placeholder="Paste or type any text — article, dialogue, document…"
+      maxlength="5000"
+      oninput="onInput()"
+    ></textarea>
+
+    <div class="toolbar">
+      <div class="prog-wrap">
+        <div class="prog-track"><div class="prog-fill" id="progFill"></div></div>
+        <span class="prog-lbl" id="progLbl">0%</span>
+      </div>
+
+      <button class="btn btn-ghost" onclick="clearAll()">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/></svg>
+        Clear
+      </button>
+
+      <button class="btn btn-primary" id="sumBtn" onclick="summarize()">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg>
+        Summarize
+      </button>
+
+      <span class="kbd"><kbd>⌘</kbd><kbd>↵</kbd></span>
+    </div>
+  </div>
+
+  <!-- ── Output ── -->
+  <div class="panel">
+    <div class="panel-bar">
+      <span class="panel-label">Summary</span>
+      <div class="meta-row">
+        <button class="btn btn-ghost" id="copyBtn" onclick="copySummary()"
+          style="display:none; padding:0.22rem 0.6rem; font-size:0.7rem; border-radius:5px;">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+          Copy
+        </button>
+      </div>
+    </div>
+
+    <div class="out-body">
+      <div class="skeleton-wrap" id="skelWrap">
+        <div class="skel"></div>
+        <div class="skel"></div>
+        <div class="skel"></div>
+      </div>
+
+      <div class="placeholder" id="placeholder">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+          <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="16" y1="13" x2="8" y2="13"/>
+          <line x1="16" y1="17" x2="8" y2="17"/>
+          <polyline points="10 9 9 9 8 9"/>
+        </svg>
+        <p>Your summary will appear here</p>
+      </div>
+
+      <div id="summaryText"></div>
+    </div>
+
+    <div class="stats-strip" id="statsStrip">
+      <span>Words: <strong id="oWords">—</strong></span>
+      <span>Sentences: <strong id="oSents">—</strong></span>
+      <span class="badge" id="badge"></span>
+    </div>
+  </div>
+
+</main>
+
+<footer>SummarAI · PEGASUS fine-tuned on SAMSum · FastAPI backend</footer>
+
+<div id="toast"></div>
+
+<script>
+  const MAX = 5000;
+
+  function onInput() {
+    const v = document.getElementById('inputText').value;
+    const c = v.length;
+    const w = v.trim() ? v.trim().split(/\s+/).length : 0;
+    const s = v.trim() ? (v.match(/[.!?]+[\s\n]/g)||[]).length + (v.match(/[.!?]+$/)?1:0) : 0;
+
+    document.getElementById('mChars').textContent = `${c.toLocaleString()} / ${MAX.toLocaleString()}`;
+    document.getElementById('mWords').textContent = `${w} word${w!==1?'s':''}`;
+    document.getElementById('mSents').textContent = `${s} sentence${s!==1?'s':''}`;
+
+    // highlight if active
+    ['mWords','mSents','mChars'].forEach(id => {
+      document.getElementById(id).classList.toggle('lit', c > 0);
+    });
+
+    const pct = Math.min((c/MAX)*100, 100);
+    const fill = document.getElementById('progFill');
+    fill.style.width = pct + '%';
+    fill.className = 'prog-fill' + (pct > 90 ? ' over' : pct > 65 ? ' warn' : '');
+    document.getElementById('progLbl').textContent = Math.round(pct) + '%';
+  }
+
+  async function summarize() {
+    const text = document.getElementById('inputText').value.trim();
+    if (!text) { showToast('Please enter some text first'); return; }
+
+    const btn = document.getElementById('sumBtn');
+    btn.disabled = true;
+    btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l3 3"/></svg> Working…`;
+
+    document.getElementById('placeholder').style.display  = 'none';
+    document.getElementById('summaryText').style.display  = 'none';
+    document.getElementById('summaryText').className      = '';
+    document.getElementById('skelWrap').classList.add('on');
+    document.getElementById('statsStrip').classList.remove('on');
+    document.getElementById('copyBtn').style.display      = 'none';
+
+    try {
+      const res = await fetch(`/predict?text=${encodeURIComponent(text)}`, { method: 'POST' });
+      if (!res.ok) throw new Error();
+      const raw     = await res.text();
+      const summary = raw.replace(/^"|"$/g,'').trim();
+
+      document.getElementById('skelWrap').classList.remove('on');
+      const el = document.getElementById('summaryText');
+      el.textContent  = summary;
+      el.style.display = 'block';
+
+      const inW = text.trim().split(/\s+/).length;
+      const ouW = summary.trim().split(/\s+/).length;
+      const ouS = (summary.match(/[.!?]+[\s\n]/g)||[]).length + (summary.match(/[.!?]+$/)?1:0);
+      const red = Math.max(0, Math.round((1 - ouW/inW)*100));
+
+      document.getElementById('oWords').textContent = ouW;
+      document.getElementById('oSents').textContent = ouS;
+      document.getElementById('badge').textContent  = `↓ ${red}% shorter`;
+      document.getElementById('statsStrip').classList.add('on');
+      document.getElementById('copyBtn').style.display = 'inline-flex';
+
+    } catch {
+      document.getElementById('skelWrap').classList.remove('on');
+      const el = document.getElementById('summaryText');
+      el.textContent   = 'Something went wrong. Make sure the model is trained and the server is running.';
+      el.style.display = 'block';
+      el.className     = 'err';
+      showToast('Server error — check console');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M4 6h16M4 12h10M4 18h7"/></svg> Summarize`;
+    }
+  }
+
+  function clearAll() {
+    document.getElementById('inputText').value           = '';
+    document.getElementById('summaryText').style.display = 'none';
+    document.getElementById('summaryText').className     = '';
+    document.getElementById('summaryText').textContent   = '';
+    document.getElementById('placeholder').style.display = '';
+    document.getElementById('skelWrap').classList.remove('on');
+    document.getElementById('statsStrip').classList.remove('on');
+    document.getElementById('copyBtn').style.display     = 'none';
+    onInput();
+  }
+
+  function copySummary() {
+    const t = document.getElementById('summaryText').textContent;
+    if (!t) return;
+    navigator.clipboard.writeText(t).then(() => {
+      const btn = document.getElementById('copyBtn');
+      btn.classList.add('ok');
+      btn.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Copied`;
+      showToast('Copied to clipboard');
+      setTimeout(() => {
+        btn.classList.remove('ok');
+        btn.innerHTML = `<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg> Copy`;
+      }, 2500);
+    });
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2400);
+  }
+
+  document.addEventListener('keydown', e => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault(); summarize();
+    }
+  });
+</script>
+</body>
+</html>
